@@ -277,6 +277,13 @@ section {
   margin: auto;
   color: var(--muted);
 }
+.twenty7-hint {
+  color: var(--berry);
+  font-family: "Dancing Script", cursive;
+  font-style: normal;
+  font-weight: 600;
+  font-size: 1.25em;
+}
 .meet-cute {
   background: var(--paper-deep);
 }
@@ -311,6 +318,34 @@ section {
 }
 .callout p {
   margin: 0;
+}
+/* A little "27th" callout — the recurring-date motif in the meet-cute. */
+.twenty7-note {
+  margin-top: 18px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  width: fit-content;
+  max-width: 100%;
+  background: #fff3e6;
+  border: 1.5px dashed var(--butter);
+  border-radius: 14px;
+  color: var(--plum);
+}
+.twenty7-note svg {
+  color: var(--berry);
+  flex-shrink: 0;
+}
+.twenty7-note span {
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+.twenty7-note strong {
+  font-family: "Dancing Script", cursive;
+  font-weight: 600;
+  font-size: 1.25rem;
+  color: var(--berry);
 }
 .connection-art {
   min-height: 290px;
