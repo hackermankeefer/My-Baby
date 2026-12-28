@@ -1,5 +1,5 @@
 :root {
-  font-family: "Inter", sans-serif;
+  font-family: "Quicksand", sans-serif;
   color: #39252f;
   background: #fff9f5;
   font-synthesis: none;
@@ -662,12 +662,30 @@ section {
 }
 @media (max-width: 760px) {
   .site-header {
-    height: 66px;
+    height: auto;
     width: calc(100% - 36px);
+    padding: 10px 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    position: relative;
   }
+  /* Row 1: wordmark on the left, Gallery button pinned to the right. */
+  .site-header > .wordmark {
+    align-self: flex-start;
+  }
+  /* Row 2: the 3 text links spread evenly across the full width. */
   .site-nav {
-    gap: 15px;
-    font-size: 0.79rem;
+    width: 100%;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 0.84rem;
+  }
+  .site-nav .gallery-nav {
+    position: absolute;
+    top: 10px;
+    right: 2px;
+    padding: 6px 12px;
   }
   .hero {
     min-height: auto;
@@ -751,11 +769,17 @@ section {
 }
 @media (max-width: 430px) {
   .site-nav {
-    gap: 11px;
-    font-size: 0.72rem;
+    gap: 4px;
+    font-size: 0.8rem;
+  }
+  .site-nav .gallery-nav {
+    top: 8px;
+    right: 0;
+    padding: 6px 11px;
+    font-size: 0.8rem;
   }
   .wordmark {
-    font-size: 0.96rem;
+    font-size: 1rem;
     gap: 6px;
   }
   .hero h1 {
@@ -998,19 +1022,38 @@ section {
 @media (max-width: 760px) {
   .site-header {
     height: auto;
-    min-height: 66px;
-    padding: 12px 0;
-    flex-wrap: wrap;
-    row-gap: 10px;
+    padding: 10px 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
   }
+  /* Row 1: wordmark on the left, Gallery button pushed to the right. */
+  .site-header > .wordmark {
+    align-self: flex-start;
+  }
+  /* Row 2: the 3 text links spread evenly across the full width. */
   .site-nav {
     width: 100%;
     justify-content: space-between;
-    gap: 8px;
-    font-size: 0.77rem;
+    gap: 6px;
+    font-size: 0.84rem;
   }
-  .gallery-nav {
-    padding: 6px 10px;
+  .site-nav .gallery-nav {
+    position: absolute;
+    top: 10px;
+    right: 2px;
+    padding: 6px 12px;
+  }
+  .site-header {
+    position: relative;
+  }
+  .site-nav {
+    font-size: 0.82rem;
+  }
+  .site-nav .gallery-nav {
+    top: 8px;
+    right: 0;
+    font-size: 0.82rem;
   }
   .gallery-page {
     padding: 45px 22px 70px;
@@ -1029,9 +1072,6 @@ section {
   }
   .gallery-placeholder-art {
     height: 205px;
-  }
-  .site-nav {
-    font-size: 0.7rem;
   }
 }
 .chat-line:nth-child(3),
@@ -1489,5 +1529,529 @@ section {
   .avatar-gallery-card figcaption {
     padding-top: 8px;
     font-size: 0.95rem;
+  }
+}
+
+/* ============================================================
+   HANDMADE / PLAYFUL DESIGN SYSTEM
+   ------------------------------------------------------------
+   Utility classes that give the site its "scrapbook" feel:
+   sketchy borders, polaroids, tape corners, paper texture,
+   wobbly squiggle dividers, doodle accents, handwritten labels.
+   ============================================================ */
+
+:root {
+  /* A couple of extra accent pops to make the palette feel bolder */
+  --butter: #f6d365;
+  --teal: #4f8f8b;
+}
+
+/* Subtle paper-grain / dot texture on the base background.
+   Tiny inline SVG data-URI, no external request. */
+body {
+  background-image: radial-gradient(#39252f08 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.handwritten {
+  font-family: "Dancing Script", cursive;
+}
+
+/* Hand-drawn / sketchy border trick: irregular border-radius + a
+   slightly-offset second border so it reads as "drawn, not boxed". */
+.sketchy-border {
+  border: 2.5px solid var(--plum);
+  border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  position: relative;
+}
+.sketchy-border::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1.5px dashed #a34d6866;
+  border-radius: 15px 225px 15px 255px / 255px 15px 225px 15px;
+  pointer-events: none;
+}
+
+/* A little strip of "masking tape" that can sit on a corner. */
+.tape-corner {
+  position: absolute;
+  top: -12px;
+  left: 24px;
+  width: 78px;
+  height: 22px;
+  background: #f6d365cc;
+  border: 1px solid #d9b23f55;
+  border-radius: 2px;
+  transform: rotate(-4deg);
+  box-shadow: 0 2px 4px #00000014;
+  z-index: 2;
+}
+.tape-corner-tl {
+  top: -10px;
+  left: 14px;
+  transform: rotate(-5deg);
+}
+.tape-corner-tr {
+  top: -10px;
+  left: auto;
+  right: 14px;
+  transform: rotate(5deg);
+}
+
+/* A wobbly squiggle line that can separate sections instead of a hard cut. */
+.squiggle-divider {
+  display: block;
+  width: min(560px, 70%);
+  margin: 0 auto;
+  color: var(--berry);
+  opacity: 0.55;
+}
+
+/* Small absolutely-positioned doodle accent (heart / star / arrow).
+   Place one near a heading or hero; parent must be position:relative. */
+.doodle {
+  position: absolute;
+  color: var(--berry);
+  opacity: 0.5;
+  pointer-events: none;
+  z-index: 0;
+}
+.doodle svg {
+  display: block;
+}
+
+/* Polaroid card: white frame, slightly rotated, handwritten caption.
+   The parent (.polaroid) rotates; keep inner content straight. */
+.polaroid {
+  background: #fffdfb;
+  border: 1px solid #ecdcd6;
+  border-radius: 6px;
+  box-shadow: 0 14px 30px #5c344018;
+  padding: 12px 12px 8px;
+  transform: rotate(var(--tilt, 0deg));
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.polaroid:hover {
+  transform: rotate(0deg) scale(1.02);
+  box-shadow: 0 18px 40px #5c344024;
+}
+
+/* ============================================================
+   FAVORITE MOMENTS — turn the card grid into polaroids
+   ============================================================ */
+.moments-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+  align-items: start;
+}
+.moment {
+  min-height: 0;
+  padding: 20px 20px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: #fffdfb;
+  border-radius: 6px;
+  box-shadow: 0 14px 30px #5c344018;
+  border: 1px solid #ecdcd6;
+  transform: rotate(var(--tilt, 0deg));
+  transition: transform 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+}
+.moment:hover {
+  transform: rotate(0deg) scale(1.02);
+  box-shadow: 0 18px 40px #5c344026;
+}
+/* Each card gets a slightly different tilt so the grid feels scattered. */
+.moment:nth-child(1) { --tilt: -1.4deg; }
+.moment:nth-child(2) { --tilt: 1.1deg; }
+.moment:nth-child(3) { --tilt: -0.8deg; }
+/* The first card stays the bold "plum" polaroid, just tilted. */
+.moment:first-child {
+  background: var(--plum);
+  color: white;
+  --tilt: -1.8deg;
+}
+.moment h3 {
+  margin: 0 0 4px;
+  font: 700 1.3rem "Quicksand", sans-serif;
+}
+.moment p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.moment:first-child p { color: #f0dfe5; }
+.moment-icon {
+  width: 40px;
+  height: 40px;
+  padding: 8px;
+  border-radius: 10px;
+  background: #f2e3dc;
+  color: var(--plum);
+}
+.moment:first-child .moment-icon {
+  background: #ffffff22;
+  color: #fff;
+}
+.moment-caption {
+  font: 600 1.05rem "Dancing Script", cursive;
+  color: var(--berry);
+}
+.moment:first-child .moment-caption { color: #f7d5d8; }
+
+/* ============================================================
+   QUOTE WALL — scattered sticky notes
+   ============================================================ */
+.quote-wall {
+  background: var(--paper-deep);
+}
+.quote-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 22px;
+}
+.quote-note {
+  position: relative;
+  margin: 0;
+  padding: 26px 18px 18px;
+  min-height: 150px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: #fffdfb;
+  border: 1px solid #ecdcd6;
+  border-radius: 4px;
+  box-shadow: 0 10px 24px #5c344014;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.quote-note:hover {
+  transform: rotate(0deg) translateY(-4px);
+  box-shadow: 0 16px 34px #5c344022;
+}
+.quote-note blockquote {
+  margin: 0 0 14px;
+  color: var(--ink);
+  font: 600 1.25rem/1.25 "Dancing Script", cursive;
+}
+.quote-note figcaption {
+  color: var(--muted);
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
+}
+.quote-note-berry { background: #f7e4e8; }
+.quote-note-berry .tape-corner { background: #a34d6888; }
+.quote-note-plum { background: #efe3ea; }
+.quote-note-plum .tape-corner { background: #713b5588; }
+.quote-note-rose { background: #fff3e6; }
+.quote-note-rose .tape-corner { background: #f6d365cc; }
+
+/* ============================================================
+   OUR LETTER — a framed, slightly-rotated paper card
+   ============================================================ */
+.letter-section {
+  background: var(--paper);
+}
+.letter-card {
+  position: relative;
+  width: min(680px, 100%);
+  margin: 0 auto;
+  padding: 44px 40px 38px;
+  background: #fffdfb;
+  border: 2.5px solid var(--plum);
+  border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  box-shadow: 0 20px 44px #5c344018;
+  transform: rotate(-0.7deg);
+}
+.letter-card h2 {
+  margin: 0 0 20px;
+  color: var(--plum);
+  font: 600 2.4rem "Quicksand", sans-serif;
+  letter-spacing: -0.04em;
+}
+.letter-card p {
+  margin: 0 0 14px;
+  color: var(--ink);
+  font-size: 1.05rem;
+}
+.letter-card p:last-of-type { margin-bottom: 0; }
+.letter-card .signoff {
+  margin-top: 22px;
+  color: var(--berry);
+  font: 600 1.8rem "Dancing Script", cursive;
+  text-align: right;
+}
+
+/* ============================================================
+   SPOTIFY NOW-PLAYING WIDGET (gunz.lol-style card)
+   ============================================================ */
+.nowplaying-section {
+  background: var(--paper-deep);
+}
+.nowplaying-card {
+  width: min(520px, 100%);
+  margin: 0 auto;
+  padding: 20px 20px 16px;
+  background: #fffdfb;
+  border: 2.5px solid var(--plum);
+  border-radius: 22px;
+  box-shadow: 0 18px 40px #5c344018;
+}
+.nowplaying-card-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.nowplaying-label {
+  flex: 1;
+  color: var(--plum);
+  font: 700 0.95rem "Quicksand", sans-serif;
+  letter-spacing: 0.12em;
+}
+.nowplaying-pulse {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--berry);
+  animation: np-pulse 1.6s ease-in-out infinite;
+}
+@keyframes np-pulse {
+  0%, 100% { opacity: 0.4; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+.nowplaying-card .wave-bars {
+  height: 26px;
+  gap: 3px;
+}
+.nowplaying-card .wave-bars i {
+  width: 3px;
+  background: var(--plum);
+}
+.nowplaying-card .wave-bars i:nth-child(1) { height: 8px; animation: np-bar 0.9s ease-in-out infinite; }
+.nowplaying-card .wave-bars i:nth-child(2) { height: 16px; animation: np-bar 0.7s ease-in-out infinite 0.1s; }
+.nowplaying-card .wave-bars i:nth-child(3) { height: 22px; animation: np-bar 1.1s ease-in-out infinite 0.2s; }
+.nowplaying-card .wave-bars i:nth-child(4) { height: 12px; animation: np-bar 0.8s ease-in-out infinite 0.05s; }
+.nowplaying-card .wave-bars i:nth-child(5) { height: 18px; animation: np-bar 1s ease-in-out infinite 0.3s; }
+.nowplaying-card .wave-bars i:nth-child(6) { height: 10px; animation: np-bar 0.95s ease-in-out infinite 0.15s; }
+@keyframes np-bar {
+  0%, 100% { transform: scaleY(0.55); }
+  50% { transform: scaleY(1); }
+}
+.spotify-embed {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #121212;
+}
+
+/* ============================================================
+   GALLERY PHOTO LIGHTBOX
+   ============================================================ */
+.gallery-photo-btn {
+  display: block;
+  width: 100%;
+  border: 0;
+  padding: 0;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+.gallery-photo-btn img {
+  transition: transform 0.35s ease, filter 0.35s ease;
+}
+.gallery-photo-btn:hover img {
+  transform: scale(1.05);
+  filter: brightness(1.05);
+}
+.gallery-photo-caption {
+  display: block;
+  padding: 11px 14px;
+  color: #765f67;
+  font-size: 0.82rem;
+  background: #fff;
+}
+.photo-lightbox-fig {
+  margin: 0;
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  max-width: min(1100px, 92vw);
+}
+.photo-lightbox-fig img {
+  display: block;
+  max-width: 100%;
+  max-height: 78vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 22px 70px #180d1390;
+}
+.photo-lightbox-fig figcaption {
+  color: #fff9f5;
+  font: 600 1.1rem "Dancing Script", cursive;
+}
+
+/* ============================================================
+   HERO + SECTION DOODLE ACCENTS
+   ============================================================ */
+.hero,
+.section-inner {
+  position: relative;
+}
+
+/* ============================================================
+   RESPONSIVE TWEAKS FOR THE NEW HANDMADE PIECES
+   ============================================================ */
+@media (max-width: 900px) {
+  .moments-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .quote-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .moments-grid {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  /* Straighten the tilted cards on phones so a single column reads
+     clean, not ragged. */
+  .moment { --tilt: 0deg; }
+  .quote-grid { grid-template-columns: 1fr; }
+  .letter-card { padding: 34px 22px 30px; }
+  .nowplaying-card { padding: 16px 14px 12px; }
+}
+
+/* ============================================================
+   FALLING SAKURA PETALS
+   A fixed, full-viewport layer of gently drifting petals that
+   sits behind all content (z-index 0) and never blocks clicks.
+   ============================================================ */
+.petal-field {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.petal {
+  position: absolute;
+  color: #f0a8b8; /* sakura pink */
+  filter: drop-shadow(0 2px 3px #a34d6822);
+  animation-name: petal-fall, petal-sway, petal-spin;
+  animation-timing-function: linear, ease-in-out, linear;
+  animation-iteration-count: infinite, infinite, infinite;
+  animation-direction: normal, alternate, normal;
+  will-change: transform, top;
+}
+/* Each keyframe is driven by its own duration/delay set inline per-petal.
+   Fall: top 0% -> 110% of the viewport over the petal's fallTime.
+   Sway: a gentle horizontal oscillation of ±--sway.
+   Spin: a slow 360+deg rotation. */
+@keyframes petal-fall {
+  from { top: -6%; }
+  to { top: 108%; }
+}
+@keyframes petal-sway {
+  from { margin-left: calc(var(--sway, 30px) * -1); }
+  to { margin-left: var(--sway, 30px); }
+}
+@keyframes petal-spin {
+  from { rotate: 0deg; }
+  to { rotate: var(--spin, 540deg); }
+}
+
+/* Keep petals on phones but hide them when reduced-motion is set. */
+@media (prefers-reduced-motion: reduce) {
+  .petal {
+    animation: none !important;
+    top: -6%;
+  }
+  .petal-field { display: none; }
+}
+
+/* ============================================================
+   SOUND CONTROLS — always-on top-left volume + mute toggle
+   Controls the Spotify embed iframe on the page.
+   ============================================================ */
+.sound-controls {
+  position: fixed;
+  top: 14px;
+  left: 14px;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.sound-toggle {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--plum);
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+.sound-toggle:hover {
+  color: var(--berry);
+}
+
+/* The 3 wavy volume arcs: they gently pulse while the music is on. */
+.sound-toggle .wave {
+  transform-origin: 4px 13.5px;
+  animation: wave-pulse 1.5s ease-in-out infinite;
+}
+.sound-toggle .wave-1 { animation-delay: 0s; }
+.sound-toggle .wave-2 { animation-delay: 0.25s; }
+.sound-toggle .wave-3 { animation-delay: 0.5s; }
+@keyframes wave-pulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+
+/* Muted state: dim the whole icon (no waves, just the x). */
+.sound-toggle-muted {
+  color: var(--muted);
+}
+.sound-toggle-muted:hover {
+  color: var(--berry);
+}
+
+/* Volume slider: slides in next to the button on hover / focus. */
+.sound-slider {
+  width: 84px;
+  accent-color: var(--berry);
+  cursor: pointer;
+}
+
+@media (max-width: 480px) {
+  .sound-controls {
+    top: auto;
+    left: auto;
+    bottom: 18px;
+    right: 18px;
+    padding: 6px 10px;
+    background: #fffdfbe8;
+    border: 1.5px solid var(--line);
+    border-radius: 999px;
+    box-shadow: 0 6px 18px #5c344022;
+  }
+  .sound-toggle {
+    width: 32px;
+    height: 32px;
+  }
+  .sound-slider {
+    width: 64px;
   }
 }
