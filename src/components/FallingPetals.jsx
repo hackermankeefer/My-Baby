@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 // A single gently-drifting sakura petal.
 // The parent (.petal-field) positions it absolutely; the petal handles
 // its own slow fall + sway + spin via CSS keyframes driven by inline
-// CSS custom properties (--x, --fall-time, --sway, --spin, --size, --delay).
+// CSS custom properties (--sway, --spin) and per-petal size / duration.
 function Petal({ seed }) {
   // Deterministic pseudo-random values from the seed so the field is
   // stable across re-renders but varied per petal.
@@ -56,6 +56,7 @@ export default function FallingPetals({ count }) {
 
   // Respect reduced motion: render nothing at all.
   useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
     const m = window.matchMedia('(prefers-reduced-motion: reduce)');
     setEnabled(!m.matches);
     const handler = (e) => setEnabled(!e.matches);

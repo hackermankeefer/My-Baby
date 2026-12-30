@@ -1,0 +1,23 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "layout-transition",
+        "value": "*",
+        "files": [
+          "src/styles/global.css"
+        ],
+        "createdAt": "2026-12-29T22:04:22.846Z",
+        "reason": "Standard performant pattern for slider fill animation on pseudo-elements (::before); width change is contained within slider track and does not cause document layout thrash"
+      },
+      {
+        "rule": "bounce-easing",
+        "value": "np-eq-bounce",
+        "createdAt": "2026-12-30T06:13:35.455Z",
+        "reason": "domain-appropriate: music equalizer bars bouncing while audio plays is a recognized, expected music-UI motion pattern; the keyframe name 'eq-bounce' comes from that domain, not decorative UI bounce. Intentional design decision made in this session."
+      }
+    ]
+  }
+}
