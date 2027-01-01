@@ -11,11 +11,8 @@ import {
   Repeat1,
   Volume2,
   VolumeX,
-  Plus,
-  X,
-  Upload,
-  ImagePlus,
 } from 'lucide-react';
+import sharedAudio from '../lib/sharedAudio.js';
 
 // ── Playlist ───────────────────────────────────────────────────────────────
 // No hard-coded songs: the player starts empty and you add your own audio
@@ -76,76 +73,12 @@ async function dbAll() {
   });
 }
 
-async function dbPut(record) {
-  const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(DB_STORE, 'readwrite');
-    tx.objectStore(DB_STORE).put(record);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-}
-
-async function dbDelete(id) {
-  const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(DB_STORE, 'readwrite');
-    tx.objectStore(DB_STORE).delete(id);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-}
-
-// Read a track's duration from an object URL (resolves 0 if unreadable).
-function readDuration(url) {
-  return new Promise((resolve) => {
-    const probe = new Audio();
-    probe.preload = 'metadata';
-    const done = () => resolve(Number.isFinite(probe.duration) ? probe.duration : 0);
-    probe.onloadedmetadata = done;
-    probe.onerror = () => resolve(0);
-    probe.src = url;
-  });
-}
-
-function formatSeconds(t) {
-  if (!Number.isFinite(t) || t <= 0) return '';
-  const m = Math.floor(t / 60);
-  const s = Math.floor(t % 60).toString().padStart(2, '0');
-  return `${m}:${s}`;
-}
-
-// "Artist - Title.mp3" -> { artist, title }; otherwise use the file name.
-function parseName(fileName) {
-  const base = fileName.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim();
-  const m = base.match(/^(.+?)\s+[-–—]\s+(.+)$/);
-  if (m) return { artist: m[1].trim(), title: m[2].trim() };
-  return { artist: 'unknown artist', title: base || 'untitled' };
-}
-
-const makeId = () =>
-  `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-
-// Read an image File into a base64 data URL (so it can live in IndexedDB).
-function fileToDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
-}
-
 // Bump the DB version so existing libraries get a `cover` field.
 const DB_VERSION = 2;
 
-export default function LocalAudioPlayer({ started, onStarted }) {
+export default function LocalAudioPlayer({ started, onStarted, hidden = false }) {
   const audioRef = useRef(null);
-  const fileInputRef = useRef(null);
-  const coverInputRef = useRef(null);
-  const coverTargetRef = useRef(null); // id of the song a cover is being set for
   const autoAdvanceRef = useRef(false);
-  const toastTimer = useRef(null);
 
   const [tracks, setTracks] = useState([]); // { id, title, artist, album, duration, src }
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -153,17 +86,7 @@ export default function LocalAudioPlayer({ started, onStarted }) {
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [liked, setLiked] = useState(false);
-  const [toast, setToast] = useState(null);
-  const [dragging, setDragging] = useState(false);
   const [loading, setLoading] = useState(true);
-
-  const showToast = useCallback((message) => {
-    setToast(message);
-    clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), 3200);
-  }, []);
-
-  useEffect(() => () => clearTimeout(toastTimer.current), []);
 
   const [prefs, setPrefs] = useState(readPrefs);
   const { volume, muted, shuffle, repeat } = prefs;
@@ -206,11 +129,48 @@ export default function LocalAudioPlayer({ started, onStarted }) {
     return () => { cancelled = true; };
   }, []);
 
-  // ── Expose the element so the global speaker controls it ───────────────
+  // ── Expose the element so the global speaker + other pages control it ──
   useEffect(() => {
-    window.__localAudio = audioRef.current;
-    return () => { window.__localAudio = null; };
+    const audio = audioRef.current;
+    // Apply the saved prefs BEFORE attaching, so the shared bus announces
+    // our real volume/mute (and the top-left slider starts in sync).
+    if (audio) {
+      audio.volume = volume;
+      audio.muted = muted;
+    }
+    window.__localAudio = audio;
+    window.__sharedAudio = sharedAudio;
+    sharedAudio.attach(audio);
+    // Persist the last play state so a different page (the gallery) can
+    // resume it when we navigate away. Also mirror volume/mute from the
+    // shared bus (the top-left speaker) into our own slider state.
+    const off = sharedAudio.onState((st) => {
+      if (!st) return;
+      sharedAudio._setLast(st);
+      setPrefs((prev) => {
+        const nextVolume = typeof st.volume === 'number' ? st.volume : prev.volume;
+        const nextMuted = !!st.muted;
+        if (prev.volume === nextVolume && prev.muted === nextMuted) return prev;
+        const next = { ...prev, volume: nextVolume, muted: nextMuted };
+        try {
+          window.localStorage.setItem(PREFS_KEY, JSON.stringify(next));
+        } catch { /* storage unavailable — ignore */ }
+        return next;
+      });
+    });
+    return () => {
+      off();
+      sharedAudio.detach(audio);
+      window.__localAudio = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // When we come back from the gallery, resume the last song if it was
+  // playing before we left.
+  useEffect(() => {
+    if (!hidden) sharedAudio.resumeIfWasPlaying();
+  }, [hidden]);
 
   // ── Load the current track ──────────────────────────────────────────────
   useEffect(() => {
@@ -395,137 +355,20 @@ export default function LocalAudioPlayer({ started, onStarted }) {
     updatePrefs({ shuffle: !shuffle });
   };
 
-  // ── Add / remove your own songs ─────────────────────────────────────────
-  const addFiles = async (files) => {
-    const list = [...files].filter((f) => f.type.startsWith('audio/') || /\.(mp3|m4a|wav|ogg|flac|aac)$/i.test(f.name));
-    if (!list.length) {
-      showToast('those don’t look like audio files — try MP3, M4A or WAV');
-      return;
-    }
-    const added = [];
-    for (const file of list) {
-      const src = URL.createObjectURL(file);
-      const secs = await readDuration(src);
-      const { artist, title } = parseName(file.name);
-      const id = makeId();
-      const record = {
-        id,
-        title,
-        artist,
-        album: '',
-        cover: '',
-        duration: formatSeconds(secs),
-        blob: file,
-        addedAt: Date.now(),
-      };
-      try { await dbPut(record); } catch { /* save failed — still playable this session */ }
-      added.push({
-        id,
-        title,
-        artist,
-        album: '',
-        cover: '',
-        duration: formatSeconds(secs),
-        src,
-      });
-    }
-    setTracks((cur) => {
-      const next = [...cur, ...added];
-      if (cur.length === 0 && added.length) setCurrentIndex(0);
-      return next;
-    });
-  };
-
-  // Let the user add their own cover art to a song. Stored in IndexedDB
-  // (base64) so it sticks around with the track.
-  const setCover = async (id, file) => {
-    if (!file || !file.type.startsWith('image/')) {
-      showToast('pick an image for the cover');
-      return;
-    }
-    try {
-      const dataUrl = await fileToDataUrl(file);
-      setTracks((cur) => cur.map((t) => (t.id === id ? { ...t, cover: dataUrl } : t)));
-      try {
-        const rows = await dbAll();
-        const row = rows.find((r) => r.id === id);
-        if (row) await dbPut({ ...row, cover: dataUrl });
-      } catch { /* still shown this session even if the save failed */ }
-    } catch {
-      showToast('couldn’t read that image — try a PNG or JPG');
-    }
-  };
-
-  const removeTrack = (id) => {
-    setTracks((cur) => {
-      const target = cur.find((t) => t.id === id);
-      if (target) URL.revokeObjectURL(target.src);
-      const idx = cur.findIndex((t) => t.id === id);
-      const next = cur.filter((t) => t.id !== id);
-      setCurrentIndex((ci) => {
-        if (next.length === 0) return 0;
-        if (idx < ci) return ci - 1;
-        if (ci >= next.length) return next.length - 1;
-        return ci;
-      });
-      return next;
-    });
-    dbDelete(id).catch(() => {});
-  };
-
-  // Revoke object URLs on unmount (blobs stay in IndexedDB for next visit).
-  useEffect(() => () => {
-    setTracks((cur) => {
-      cur.forEach((t) => URL.revokeObjectURL(t.src));
-      return cur;
-    });
-  }, []);
-
-  // ── Accent variable (drives highlights of the player) ──────────────────
-  useEffect(() => {
-    document.documentElement.style.setProperty('--album-accent', accent);
-  }, [accent]);
-
   // ── Drag & drop ─────────────────────────────────────────────────────────
-  const onDragOver = (e) => {
-    if (![...(e.dataTransfer?.types || [])].includes('Files')) return;
-    e.preventDefault();
-    if (!dragging) setDragging(true);
-  };
-  const onDragLeave = (e) => {
-    if (e.currentTarget.contains(e.relatedTarget)) return;
-    setDragging(false);
-  };
-  const onDrop = (e) => {
-    e.preventDefault();
-    setDragging(false);
-    if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files);
-  };
-
   // ── Render ──────────────────────────────────────────────────────────────
   return (
+    <>
     <section
       id="nowplaying"
-      className={`music ${dragging ? 'is-dragging' : ''}`}
+      className="music"
       role="region"
       aria-label="Your playlist"
-      onDragOver={onDragOver}
-      onDragLeave={onDragLeave}
-      onDrop={onDrop}
     >
       <div className="music-head">
         <h2 className="music-heading">our little playlist</h2>
         <p className="music-sub">songs we keep on repeat.</p>
       </div>
-
-      {toast && <p className="music-toast" role="status">{toast}</p>}
-
-      {dragging && (
-        <div className="music-drop" aria-hidden="true">
-          <Upload size={30} />
-          <span>drop your songs to add them</span>
-        </div>
-      )}
 
       {!loading && tracks.length === 0 && (
         <div className="music-empty">
@@ -533,18 +376,6 @@ export default function LocalAudioPlayer({ started, onStarted }) {
             <Music2 size={34} strokeWidth={1.4} />
           </span>
           <h3>your playlist is empty</h3>
-          <p>
-            Add your own MP3s and they&rsquo;ll show up here — saved in this
-            browser, ready whenever you come back.
-          </p>
-          <button
-            type="button"
-            className="music-empty-btn"
-            onClick={() => fileInputRef.current?.click()}
-          >
-            <Plus size={18} /> Add songs
-          </button>
-          <span className="music-empty-hint">or drag &amp; drop MP3 files here</span>
         </div>
       )}
 
@@ -680,13 +511,6 @@ export default function LocalAudioPlayer({ started, onStarted }) {
             <div className="music-queue-head">
               <span className="music-queue-title">Up Next</span>
               <span className="music-queue-count">{tracks.length} {tracks.length === 1 ? 'song' : 'songs'}</span>
-              <button
-                type="button"
-                className="music-add"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <Plus size={15} /> Add songs
-              </button>
             </div>
 
             <ul className="music-queue-list" role="listbox" aria-label="Up next">
@@ -721,25 +545,6 @@ export default function LocalAudioPlayer({ started, onStarted }) {
                       )}
                     </span>
                   </button>
-                  <button
-                    type="button"
-                    className="music-row-cover"
-                    onClick={() => {
-                      coverTargetRef.current = t.id;
-                      coverInputRef.current?.click();
-                    }}
-                    aria-label={`Add cover art for ${t.title}`}
-                  >
-                    <ImagePlus size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    className="music-row-remove"
-                    onClick={() => removeTrack(t.id)}
-                    aria-label={`Remove ${t.title} from the playlist`}
-                  >
-                    <X size={14} />
-                  </button>
                 </li>
               ))}
             </ul>
@@ -747,30 +552,23 @@ export default function LocalAudioPlayer({ started, onStarted }) {
         </div>
       )}
 
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="audio/*"
-        multiple
-        className="music-file"
-        onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }}
-        aria-label="Choose audio files to add to the playlist"
-      />
-
-      <input
-        ref={coverInputRef}
-        type="file"
-        accept="image/*"
-        className="music-file"
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f && coverTargetRef.current) setCover(coverTargetRef.current, f);
-          e.target.value = '';
-        }}
-        aria-label="Choose a cover image"
-      />
-
       <audio ref={audioRef} preload="metadata" />
     </section>
+
+    {/* Shown while the player is hidden (on the gallery view) so you can see
+        and pause what's still playing. */}
+    {hidden && isPlaying && (
+      <button
+        type="button"
+        className="music-chip"
+        onClick={() => window.__sharedAudio?.pause?.()}
+        aria-label="Music is playing — click to pause"
+      >
+        <span className="music-chip-note" aria-hidden="true"><Music2 size={14} /></span>
+        {track?.title}
+        <Pause size={13} fill="currentColor" />
+      </button>
+    )}
+    </>
   );
 }

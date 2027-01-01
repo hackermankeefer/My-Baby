@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Heart, Images, Image as ImageIcon, X, Plus, Upload, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { ArrowLeft, Heart, Image as ImageIcon, X } from 'lucide-react';
+import sharedAudio from '../lib/sharedAudio.js';
 
 const robloxPhotos = [
   ['pro.png', 'Our avatars together in a Roblox game'],
@@ -63,47 +64,31 @@ async function dbAll() {
   });
 }
 
-async function dbPut(record) {
-  const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(DB_STORE, 'readwrite');
-    tx.objectStore(DB_STORE).put(record);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-}
-
-async function dbDelete(id) {
-  const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(DB_STORE, 'readwrite');
-    tx.objectStore(DB_STORE).delete(id);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-}
-
-const makeId = () =>
-  `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-
-export default function GalleryPage() {
+export default function GalleryPage({ onNavigate }) {
   const [activeFolder, setActiveFolder] = useState(null);
   const [selectedAvatar, setSelectedAvatar] = useState(null);
   const [selectedPhoto, setSelectedPhoto] = useState(null);
 
-  // User-added photos per folder id, e.g. { roblox: [...], mlbb: [...] }
-  const [added, setAdded] = useState({});
-  const [dragging, setDragging] = useState(false);
-  const [toast, setToast] = useState(null);
-  const fileInputRef = useRef(null);
-  const toastTimer = useRef(null);
+  const goHome = (anchor) => {
+    onNavigate?.('home');
+    if (anchor) {
+      requestAnimationFrame(() => {
+        document.getElementById(anchor)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
+  };
 
-  const showToast = useCallback((message) => {
-    setToast(message);
-    clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), 3200);
+  // The home page owns the <audio>; the gallery just controls it through the
+  // shared bus so the music keeps playing while you browse photos.
+  const [audioOn, setAudioOn] = useState(false);
+  useEffect(() => {
+    const off = sharedAudio.onState((st) => setAudioOn(!!st?.isPlaying));
+    return off;
   }, []);
-  useEffect(() => () => clearTimeout(toastTimer.current), []);
+
+  // Photos you added, per folder id, e.g. { roblox: [...], mlbb: [...] }.
+  // Loaded from the browser so anything already added still shows.
+  const [added, setAdded] = useState({});
 
   // Restore the saved photos on load.
   useEffect(() => {
@@ -128,49 +113,12 @@ export default function GalleryPage() {
     return () => { cancelled = true; };
   }, []);
 
-  // Add image files to the currently open folder.
-  const addFiles = useCallback((folderId, files) => {
-    const list = [...files].filter((f) => f.type.startsWith('image/'));
-    if (!list.length) {
-      showToast('those don’t look like images — try PNG, JPG or GIF');
-      return;
-    }
-    const readers = list.map((file) => new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve({ file, src: reader.result });
-      reader.onerror = () => resolve(null);
-      reader.readAsDataURL(file);
-    }));
-    Promise.all(readers).then(async (results) => {
-      const newPhotos = [];
-      for (const res of results) {
-        if (!res) continue;
-        const id = makeId();
-        const record = {
-          id,
-          folder: folderId,
-          src: res.src,
-          caption: res.file.name.replace(/\.[^.]+$/, '') || 'A little memory',
-          addedAt: Date.now(),
-        };
-        try { await dbPut(record); } catch { /* still shown this session */ }
-        newPhotos.push({ id, src: res.src, caption: record.caption });
-      }
-      if (!newPhotos.length) return;
-      setAdded((cur) => ({
-        ...cur,
-        [folderId]: [...(cur[folderId] || []), ...newPhotos],
-      }));
-    });
-  }, [showToast]);
-
-  const removePhoto = useCallback((folderId, id) => {
-    setAdded((cur) => ({
-      ...cur,
-      [folderId]: (cur[folderId] || []).filter((p) => p.id !== id),
-    }));
-    dbDelete(id).catch(() => {});
-  }, []);
+  // The folder card's cover: use the first photo you added to that
+  // folder if there is one, otherwise fall back to the built-in art.
+  const coverFor = useCallback((folderId) => {
+    const list = added[folderId] || [];
+    return list.length ? list[0].src : null;
+  }, [added]);
 
   // Per-folder list: built-in Roblox photos + anything you added.
   const photosFor = useCallback((folderId) => {
@@ -215,24 +163,12 @@ export default function GalleryPage() {
 
   const folder = categories.find(({ id }) => id === activeFolder);
 
-  const onDrop = (e) => {
-    if (!folder) return;
-    e.preventDefault();
-    setDragging(false);
-    if (e.dataTransfer?.files?.length) addFiles(folder.id, e.dataTransfer.files);
-  };
-  const onDragOver = (e) => {
-    if (!folder) return;
-    if (![...(e.dataTransfer?.types || [])].includes('Files')) return;
-    e.preventDefault();
-    if (!dragging) setDragging(true);
-  };
-  const onDragLeave = (e) => {
-    if (e.currentTarget.contains(e.relatedTarget)) return;
-    setDragging(false);
-  };
-
   const folderPhotos = folder ? photosFor(folder.id) : [];
 
-  return <><header className="site-header"><a className="wordmark" href="/#top" aria-label="Meet Eina, back to home"><Heart className="wordmark-heart" size={19} fill="currentColor"/> Eina &amp; me</a><nav className="site-nav" aria-label="Main navigation"><a href="/#moments">About Eina</a><a href="/#story">Our story</a><a href="/#spotify">Our match</a><a className="gallery-nav gallery-nav-active" href="/gallery.html" aria-current="page"><Images size={16} aria-hidden="true"/> Gallery</a></nav></header><main className="gallery-page"><section className="gallery-intro"><div className="gallery-icon"><Images size={25} aria-hidden="true"/></div><h1>{folder ? folder.title : 'Our in-game moments'}</h1><p>{folder ? folder.description : 'Pick a folder to browse our memories together.'}</p></section>{toast && <p className="gallery-toast" role="status">{toast}</p>}{!folder && <section className="avatar-gallery" aria-label="Our Discord profile GIFs"><div className="avatar-gallery-heading"><h2>Our Discord avatars</h2><p>Two little profile GIFs, together in one place.</p></div><div className="avatar-gallery-grid"><figure className="avatar-gallery-card"><button type="button" className="avatar-open" onClick={() => setSelectedAvatar({ src: '/images/gallery/avatars/me.gif', alt: 'My animated Discord profile picture' })} aria-label="Enlarge my animated Discord profile picture"><img src="/images/gallery/avatars/me.gif" alt=""/></button><figcaption>Me</figcaption></figure><figure className="avatar-gallery-card"><button type="button" className="avatar-open" onClick={() => setSelectedAvatar({ src: '/images/gallery/avatars/eina.gif', alt: 'Eina’s animated Discord profile picture' })} aria-label="Enlarge Eina’s animated Discord profile picture"><img src="/images/gallery/avatars/eina.gif" alt=""/></button><figcaption>Eina</figcaption></figure></div></section>}{folder ? <section className={`folder-view ${dragging ? 'is-dragging' : ''}`} aria-label={`${folder.title} photo folder`} onDrop={onDrop} onDragOver={onDragOver} onDragLeave={onDragLeave}><div className="folder-view-head"><button type="button" className="back-to-folders" onClick={() => setActiveFolder(null)}><ArrowLeft size={17}/> All folders</button><button type="button" className="gallery-add" onClick={() => fileInputRef.current?.click()}><Plus size={17}/> Add photos</button></div>{folderPhotos.length ? <div className="gallery-grid roblox-gallery">{folderPhotos.map((photo) => <figure className="gallery-photo gallery-photo-upload" key={photo.id}><button type="button" className="gallery-photo-btn" onClick={() => setSelectedPhoto({ src: photo.src, alt: photo.caption, caption: photo.caption })} aria-label={`Enlarge photo: ${photo.caption}`}><img src={photo.src} alt={photo.caption} loading="eager"/></button>{!photo.builtIn && <button type="button" className="gallery-photo-delete" onClick={() => removePhoto(folder.id, photo.id)} aria-label={`Remove ${photo.caption}`}><Trash2 size={14}/></button>}</figure>)}<button type="button" className="gallery-photo-add" onClick={() => fileInputRef.current?.click()} aria-label="Add more photos"><Upload size={22}/><span>Add photos</span></button></div> : <div className="empty-folder"><ImageIcon size={28}/><h2>This folder is ready for photos</h2><p>Add pictures to {folder.title} to fill it with memories — or drag &amp; drop them here.</p><button type="button" className="gallery-add gallery-add-center" onClick={() => fileInputRef.current?.click()}><Plus size={17}/> Add photos</button></div>}{dragging && <div className="gallery-drop" aria-hidden="true"><Upload size={30}/><span>drop your photos here</span></div>}</section> : <section className="folder-grid" aria-label="Photo folders">{categories.map((item) => <button className={`folder-card ${item.color}`} type="button" key={item.id} onClick={() => setActiveFolder(item.id)}><span className="folder-cover">{item.cover ? <img src={`/images/gallery/roblox/${encodeURIComponent(item.cover)}`} alt=""/> : <Images size={35} aria-hidden="true"/>}<span className="folder-cover-label">{item.label}</span></span><span className="folder-card-copy"><strong>{item.title}</strong><span>{item.description}</span><small>{item.count}</small></span></button>)}</section>}{selectedAvatar && <div className="avatar-lightbox" role="presentation" onClick={() => setSelectedAvatar(null)}><div className="avatar-lightbox-content" role="dialog" aria-modal="true" aria-label={selectedAvatar.alt} onClick={(event) => event.stopPropagation()}><button type="button" className="avatar-lightbox-close" onClick={() => setSelectedAvatar(null)} aria-label="Close image viewer"><X size={25}/></button><img src={selectedAvatar.src} alt={selectedAvatar.alt}/></div></div>}{selectedPhoto && <div className="avatar-lightbox" role="presentation" onClick={() => setSelectedPhoto(null)}><div className="avatar-lightbox-content" role="dialog" aria-modal="true" aria-label={selectedPhoto.alt} onClick={(event) => event.stopPropagation()}><button type="button" className="avatar-lightbox-close" onClick={() => setSelectedPhoto(null)} aria-label="Close photo viewer"><X size={25}/></button><figure className="photo-lightbox-fig"><img src={selectedPhoto.src} alt={selectedPhoto.alt}/><figcaption>{selectedPhoto.caption}</figcaption></figure></div></div>}</main><input ref={fileInputRef} type="file" accept="image/*" multiple className="gallery-file" onChange={(e) => { if (folder) addFiles(folder.id, e.target.files); e.target.value = ''; }} aria-label="Choose photos to add"/></>;
+  return <><header className="site-header"><a className="wordmark" href="/#top" onClick={(e) => { e.preventDefault(); goHome('top'); }} aria-label="Meet Eina, back to home"><Heart className="wordmark-heart" size={19} fill="currentColor"/> Eina &amp; me</a><nav className="site-nav" aria-label="Main navigation"><a className="gallery-nav gallery-back-nav" href="/" onClick={(e) => { e.preventDefault(); goHome('top'); }}><ArrowLeft size={16} aria-hidden="true"/> Go back</a></nav></header><main className="gallery-page"><section className="gallery-intro"><div className="gallery-icon"><ImageIcon size={25} aria-hidden="true"/></div><h1>{folder ? folder.title : 'Our in-game moments'}</h1><p>{folder ? folder.description : 'Pick a folder to browse our memories together.'}</p></section>{!folder && <section className="avatar-gallery" aria-label="Our Discord profile GIFs"><div className="avatar-gallery-heading"><h2>Our Discord avatars</h2><p>Two little profile GIFs, together in one place.</p></div><div className="avatar-gallery-grid"><figure className="avatar-gallery-card"><button type="button" className="avatar-open" onClick={() => setSelectedAvatar({ src: '/images/gallery/avatars/me.gif', alt: 'My animated Discord profile picture' })} aria-label="Enlarge my animated Discord profile picture"><img src="/images/gallery/avatars/me.gif" alt=""/></button><figcaption>Me</figcaption></figure><figure className="avatar-gallery-card"><button type="button" className="avatar-open" onClick={() => setSelectedAvatar({ src: '/images/gallery/avatars/eina.gif', alt: 'Eina’s animated Discord profile picture' })} aria-label="Enlarge Eina’s animated Discord profile picture"><img src="/images/gallery/avatars/eina.gif" alt=""/></button><figcaption>Eina</figcaption></figure></div></section>}{folder ? <section className="folder-view" aria-label={`${folder.title} photo folder`}><div className="folder-view-head"><button type="button" className="back-to-folders" onClick={() => setActiveFolder(null)}><ArrowLeft size={17}/> All folders</button></div>{folderPhotos.length ? <div className="gallery-grid roblox-gallery">{folderPhotos.map((photo) => <figure className="gallery-photo" key={photo.id}><button type="button" className="gallery-photo-btn" onClick={() => setSelectedPhoto({ src: photo.src, alt: photo.caption, caption: photo.caption })} aria-label={`Enlarge photo: ${photo.caption}`}><img src={photo.src} alt={photo.caption} loading="eager"/></button></figure>)}</div> : <div className="empty-folder"><ImageIcon size={28}/><h2>This folder is ready for photos</h2><p>Add pictures to {folder.title} to fill it with memories.</p></div>}</section> : <section className="folder-grid" aria-label="Photo folders">{categories.map((item) => {
+  const userCover = coverFor(item.id);
+  const coverSrc = userCover || (item.cover ? `/images/gallery/roblox/${encodeURIComponent(item.cover)}` : null);
+  const artClass = item.id === 'mlbb' ? 'mlbb-art' : item.id === 'roblox' ? 'roblox-art' : 'memory-art';
+  return <button className={`folder-card ${item.color}`} type="button" key={item.id} onClick={() => setActiveFolder(item.id)}><span className="folder-cover"><span className={`folder-cover-art ${coverSrc ? '' : artClass}`} aria-hidden="true">{coverSrc && <img src={coverSrc} alt=""/>}</span><span className="folder-cover-label">{item.label}</span></span><span className="folder-card-copy"><strong>{item.title}</strong><span>{item.description}</span><small>{item.count}</small></span></button>;
+})}</section>}{selectedAvatar && <div className="avatar-lightbox" role="presentation" onClick={() => setSelectedAvatar(null)}><div className="avatar-lightbox-content" role="dialog" aria-modal="true" aria-label={selectedAvatar.alt} onClick={(event) => event.stopPropagation()}><button type="button" className="avatar-lightbox-close" onClick={() => setSelectedAvatar(null)} aria-label="Close image viewer"><X size={25}/></button><img src={selectedAvatar.src} alt={selectedAvatar.alt}/></div></div>}{selectedPhoto && <div className="avatar-lightbox" role="presentation" onClick={() => setSelectedPhoto(null)}><div className="avatar-lightbox-content" role="dialog" aria-modal="true" aria-label={selectedPhoto.alt} onClick={(event) => event.stopPropagation()}><button type="button" className="avatar-lightbox-close" onClick={() => setSelectedPhoto(null)} aria-label="Close photo viewer"><X size={25}/></button><figure className="photo-lightbox-fig"><img src={selectedPhoto.src} alt={selectedPhoto.alt}/><figcaption>{selectedPhoto.caption}</figcaption></figure></div></div>}</main></>;
 }

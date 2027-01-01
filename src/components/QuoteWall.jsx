@@ -1,13 +1,13 @@
-// Edit the quotes below — each one becomes a little sticky note on the wall.
+// Edit the notes below — each one is a little message to her, pinned to the wall.
 const QUOTES = [
-  { text: 'you’re my favorite plot twist', who: 'to her', tone: 'berry' },
-  { text: 'gg, teammate. see you at the next match', who: 'after MLBB', tone: 'plum' },
-  { text: 'wait… i know that profile picture.', who: 'the moment i saw her again', tone: 'rose' },
-  { text: 'okay but the roblox waterfall?? we need to go back', who: 'last night', tone: 'plum' },
-  { text: 'snoopydobedoo is NOT just a username, it’s a whole identity', who: 'to me, 2am', tone: 'rose' },
-  { text: 'you can’t just leave a server and take my favorite person with you… or can you?', who: 'the break', tone: 'berry' },
-  { text: 'my best support main, in-game and off it', who: 'always', tone: 'plum' },
-  { text: 'maybe it was fate, maybe it was just good timing', who: 'jane 27, 2026', tone: 'rose' },
+  { text: 'I love you, and I don’t think I say it enough', who: 'always', tone: 'berry' },
+  { text: 'I’m not letting you go — not this time, not ever', who: 'to me, quietly', tone: 'plum' },
+  { text: 'You’re my favorite person, plain and simple', who: 'the truth', tone: 'rose' },
+  { text: 'You came back when I almost gave up on you, and I’m never letting go', who: 'the break', tone: 'berry' },
+  { text: 'You’re the best teammate i could ever ask for, in-game and off it', who: 'my support main', tone: 'plum' },
+  { text: 'Whatever’s next, I want to take it with you', who: 'the next chapter', tone: 'rose' },
+  { text: 'I would choose you in any lifetime — no matter where we end up', who: 'always', tone: 'berry' },
+  { text: 'Never giving up on us — not even for a second', who: 'my promise', tone: 'plum' },
 ];
 
 // A little set of rotations so the wall feels scattered, not gridded.
@@ -18,8 +18,8 @@ export default function QuoteWall() {
     <section id="quotes" className="quote-wall">
       <div className="section-inner">
         <div className="section-heading">
-          <h2>little things we say</h2>
-          <p>Scattered around the wall — the words that actually live in our chats.</p>
+          <h2>quiet reminders</h2>
+          <p>For the days you forget how much you mean to me.</p>
         </div>
         <div className="quote-grid">
           {QUOTES.map(({ text, who, tone }, i) => (

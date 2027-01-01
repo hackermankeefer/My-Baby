@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
+import sharedAudio from '../lib/sharedAudio.js';
 
 // A speaker built from an inline SVG. Shows 3 wavy "sound wave" arcs
 // when there's volume; swaps to an X when muted.
@@ -36,68 +37,29 @@ function SpeakerIcon({ muted }) {
 //   * click the speaker button  -> mute / unmute
 //   * hover / focus             -> a small volume slider appears
 //
-// Controls the LOCAL <audio> element (window.__localAudio) that
-// LocalAudioPlayer exposes. This gives us real volume/mute/play
-// that works in every browser — no cross-origin iframe problems.
+// Shares the SAME state as the MP3 player's own volume slider via the
+// shared audio bus (sharedAudio), so moving one moves the other.
 export default function SoundControls() {
-  const [muted, setMuted] = useState(false);
-  const [volume, setVolume] = useState(0.8);
   const [showSlider, setShowSlider] = useState(false);
-  const audioRef = useRef(null);
+  const [state, setState] = useState(() => sharedAudio.getState());
 
-  // Grab the local audio element reference (created by LocalAudioPlayer).
-  useEffect(() => {
-    const find = () => {
-      const el = typeof window !== 'undefined' && window.__localAudio;
-      if (el) audioRef.current = el;
-    };
-    find();
-    const timer = setInterval(find, 200);
-    const stop = setTimeout(() => clearInterval(timer), 8000);
-    return () => {
-      clearInterval(timer);
-      clearTimeout(stop);
-    };
-  }, []);
+  // Stay in sync with the player (and the <audio> element) at all times.
+  useEffect(() => sharedAudio.onState((st) => setState(st || {})), []);
 
-  const applyMute = (mute) => {
-    const audio = audioRef.current;
-    if (audio) audio.muted = mute;
-  };
-
-  const applyVolume = (vol) => {
-    const audio = audioRef.current;
-    if (audio) audio.volume = vol;
-  };
+  const muted = !!state.muted;
+  const volume = typeof state.volume === 'number' ? state.volume : 0.8;
 
   const toggleMute = () => {
-    setMuted((m) => {
-      const next = !m;
-      applyMute(next);
-      return next;
-    });
+    sharedAudio.setMuted(!muted);
   };
 
   const handleVolume = (nextVolume) => {
-    const isMuted = nextVolume === 0;
-    setVolume(nextVolume);
-    setMuted(isMuted);
-    applyVolume(nextVolume);
-    if (isMuted) applyMute(true);
+    if (nextVolume === 0) {
+      sharedAudio.setMuted(true);
+    } else {
+      sharedAudio.setVolume(nextVolume, true);
+    }
   };
-
-  // Sync local state with the audio element on mount/visibility changes
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    const sync = () => {
-      setMuted(audio.muted);
-      setVolume(audio.volume);
-    };
-    sync();
-    audio.addEventListener('volumechange', sync);
-    return () => audio.removeEventListener('volumechange', sync);
-  }, []);
 
   return (
     <div
@@ -125,7 +87,6 @@ export default function SoundControls() {
           step="0.01"
           value={muted ? 0 : volume}
           onChange={(e) => handleVolume(parseFloat(e.target.value))}
-          onPointerDown={() => setMuted(false)}
           aria-label="Music volume"
           className="sound-slider"
         />

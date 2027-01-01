@@ -70,9 +70,15 @@ button {
 }
 .site-nav {
   display: flex;
+  flex: 1;
+  margin-left: auto;
+  justify-content: flex-end;
   gap: 30px;
   color: var(--muted);
   font-size: 0.87rem;
+}
+.site-nav .gallery-nav {
+  margin-left: auto;
 }
 .site-nav a {
   text-decoration: none;
@@ -702,17 +708,17 @@ section {
   .site-header > .wordmark {
     align-self: flex-start;
   }
-  /* Row 2: the 3 text links spread evenly across the full width. */
+  /* Row 2: About Eina left, Gallery right. */
   .site-nav {
     width: 100%;
     justify-content: space-between;
     gap: 6px;
     font-size: 0.84rem;
+    flex: none;
+    margin-left: 0;
   }
   .site-nav .gallery-nav {
-    position: absolute;
-    top: 10px;
-    right: 2px;
+    position: static;
     padding: 6px 12px;
   }
   .hero {
@@ -801,8 +807,6 @@ section {
     font-size: 0.8rem;
   }
   .site-nav .gallery-nav {
-    top: 8px;
-    right: 0;
     padding: 6px 11px;
     font-size: 0.8rem;
   }
@@ -1059,28 +1063,18 @@ section {
   .site-header > .wordmark {
     align-self: flex-start;
   }
-  /* Row 2: the 3 text links spread evenly across the full width. */
+  /* Row 2: About Eina left, Gallery right. */
   .site-nav {
     width: 100%;
     justify-content: space-between;
     gap: 6px;
-    font-size: 0.84rem;
-  }
-  .site-nav .gallery-nav {
-    position: absolute;
-    top: 10px;
-    right: 2px;
-    padding: 6px 12px;
-  }
-  .site-header {
-    position: relative;
-  }
-  .site-nav {
     font-size: 0.82rem;
+    flex: none;
+    margin-left: 0;
   }
   .site-nav .gallery-nav {
-    top: 8px;
-    right: 0;
+    position: static;
+    padding: 6px 11px;
     font-size: 0.82rem;
   }
   .gallery-page {
@@ -1324,6 +1318,7 @@ section {
   place-items: center;
   position: relative;
   color: #713b55;
+  overflow: hidden;
 }
 .folder-cover::after {
   content: "";
@@ -1337,6 +1332,13 @@ section {
   height: 100%;
   object-fit: cover;
 }
+/* Cover area: a real photo, or the illustrated placeholder art behind it */
+.folder-cover-art {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
 .mlbb-folder .folder-cover {
   background: #e9dce8;
 }
@@ -1345,6 +1347,21 @@ section {
 }
 .other-folder .folder-cover {
   background: #f1dedd;
+}
+/* Illustrated patches for the folders with no photo yet */
+.mlbb-art {
+  background:
+    radial-gradient(80px 80px at 22% 30%, #d9c6e6 0%, transparent 70%),
+    radial-gradient(110px 110px at 82% 22%, #f0e3f5 0%, transparent 72%),
+    radial-gradient(130px 130px at 60% 86%, #cdb6de 0%, transparent 72%),
+    linear-gradient(150deg, #f3e9f6 0%, #e2d3ea 55%, #d6c3e2 100%);
+}
+.memory-art {
+  background:
+    radial-gradient(80px 80px at 24% 28%, #f6dcd9 0%, transparent 70%),
+    radial-gradient(110px 110px at 80% 24%, #fbeae4 0%, transparent 72%),
+    radial-gradient(130px 130px at 58% 88%, #efcfc9 0%, transparent 72%),
+    linear-gradient(150deg, #fbece9 0%, #f3dcd9 55%, #e9cbc6 100%);
 }
 .folder-cover-label {
   position: absolute;
@@ -1557,6 +1574,19 @@ section {
 @media (max-width: 520px) {
   .folder-grid {
     grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .folder-card {
+    max-width: 440px;
+    margin-inline: auto;
+    width: 100%;
+  }
+  .folder-cover {
+    height: 170px;
+  }
+  .gallery-page {
+    padding-left: 16px;
+    padding-right: 16px;
   }
 }
 .avatar-gallery {
@@ -2214,11 +2244,35 @@ body {
   color: var(--berry);
 }
 
-/* Volume slider: slides in next to the button on hover / focus. */
+/* Volume slider: slides in next to the button on hover / focus.
+   Same look as the player's volume slider (track + thumb). */
 .sound-slider {
-  width: 84px;
+  width: 110px;
+  height: 4px;
+  appearance: none;
+  border-radius: 999px;
+  background: #e9d6d3;
   accent-color: var(--berry);
   cursor: pointer;
+}
+.sound-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 1px 4px #39252f40;
+  transition: transform 0.1s ease;
+}
+.sound-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.2);
+}
+.sound-slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
 }
 
 @media (max-width: 480px) {
@@ -3689,6 +3743,47 @@ body {
 
 .music-file {
   display: none;
+}
+
+/* Gallery view: the player stays mounted (so the music keeps playing) but
+   is visually hidden and takes no layout space; a small floating chip
+   shows what's playing. */
+.gallery-route .music {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.music-chip {
+  position: fixed;
+  left: 24px;
+  bottom: 24px;
+  z-index: 1200;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  max-width: min(300px, calc(100vw - 48px));
+  padding: 10px 14px;
+  border: 1px solid #e6c6b2;
+  border-radius: 999px;
+  background: #fffdfb;
+  color: var(--plum);
+  font: 600 0.82rem "Quicksand", sans-serif;
+  box-shadow: 0 12px 30px #5c344026;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.music-chip-note {
+  display: inline-flex;
+  color: var(--berry);
+}
+.music-chip:hover {
+  background: #fff3e6;
 }
 
 /* ── Responsive ──────────────────────────────────────────── */
