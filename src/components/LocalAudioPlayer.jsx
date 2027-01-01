@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Music2,
   SkipForward,
@@ -15,10 +15,9 @@ import {
 import sharedAudio from '../lib/sharedAudio.js';
 
 // ── Playlist ───────────────────────────────────────────────────────────────
-// No hard-coded songs: the player starts empty and you add your own audio
-// files with the "Add songs" button or by dropping them onto the player.
-// Added songs are saved in the browser (IndexedDB) so your playlist is still
-// there next time you visit.
+// Built-in tracks from /audio/ (shipped with the site) + anything you add
+// locally (saved in IndexedDB). Songs from /audio/ are public; your additions
+// are private to this browser.
 const ACCENTS = [
   '#fa2d48', '#ff6b35', '#f7c948', '#4ade80',
   '#22d3ee', '#a78bfa', '#f472b6', '#fb923c',
@@ -27,6 +26,15 @@ const ACCENTS = [
 const PREFS_KEY = 'np-prefs';
 const DB_NAME = 'np-library';
 const DB_STORE = 'tracks';
+
+// Built-in songs: filename, display title, artist, cover (same base + .jpg)
+const BUILTIN_SONGS = [
+  { file: 'Adrianne Lenker - anything.mp3', title: 'anything', artist: 'Adrianne Lenker', cover: 'Adrian Lenker.jpg' },
+  { file: 'Amiel Sol - Sa Bawat Sandali.mp3', title: 'Sa Bawat Sandali', artist: 'Amiel Sol', cover: 'Amiel Sol - Sa Bawat Sandali.jpg' },
+  { file: 'Khalid - Better.mp3', title: 'Better', artist: 'Khalid', cover: 'Khalid Better.jpg' },
+  { file: 'Kyle Raphael - Libu Libong Buwan (Uuwian).mp3', title: 'Libu Libong Buwan (Uuwian)', artist: 'Kyle Raphael', cover: 'Kyle Raphael - Libu Libong Buwan (Uuwian).jpg' },
+  { file: 'MATÉO - lalim.mp3', title: 'lalim', artist: 'MATÉO', cover: 'Mateo Lalim.jpg' },
+];
 
 function readPrefs() {
   try {
@@ -44,7 +52,7 @@ function readPrefs() {
   }
 }
 
-// ── Tiny IndexedDB wrapper for the saved library ───────────────────────────
+// ── Tiny IndexedDB wrapper for USER additions ──────────────────────────────
 function openDb() {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
@@ -73,6 +81,9 @@ async function dbAll() {
   });
 }
 
+const makeId = () =>
+  `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
 // Bump the DB version so existing libraries get a `cover` field.
 const DB_VERSION = 2;
 
@@ -80,7 +91,7 @@ export default function LocalAudioPlayer({ started, onStarted, hidden = false })
   const audioRef = useRef(null);
   const autoAdvanceRef = useRef(false);
 
-  const [tracks, setTracks] = useState([]); // { id, title, artist, album, duration, src }
+  const [tracks, setTracks] = useState([]); // { id, title, artist, album, duration, src, cover, builtIn }
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -105,15 +116,25 @@ export default function LocalAudioPlayer({ started, onStarted, hidden = false })
     });
   }, []);
 
-  // ── Restore any saved library from IndexedDB on load ───────────────────
+  // ── Restore the library: built-in /audio/ songs + any local additions ───
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      const builtIn = BUILTIN_SONGS.map((s, i) => ({
+        id: `builtin-${i}`,
+        title: s.title,
+        artist: s.artist,
+        album: '',
+        cover: `/audio/${encodeURIComponent(s.cover)}`,
+        src: `/audio/${encodeURIComponent(s.file)}`,
+        duration: '',
+        builtIn: true,
+      }));
+      let local = [];
       try {
         const rows = await dbAll();
-        if (cancelled) return;
         rows.sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0));
-        const restored = rows.map((r) => ({
+        local = rows.map((r) => ({
           id: r.id,
           title: r.title,
           artist: r.artist,
@@ -122,9 +143,11 @@ export default function LocalAudioPlayer({ started, onStarted, hidden = false })
           cover: r.cover || '',
           src: URL.createObjectURL(r.blob),
         }));
-        if (restored.length) setTracks(restored);
-      } catch { /* no persisted library — start empty */ }
-      if (!cancelled) setLoading(false);
+      } catch { /* no saved local additions — keep built-ins */ }
+      if (cancelled) return;
+      const all = [...builtIn, ...local];
+      if (all.length) setTracks(all);
+      setLoading(false);
     })();
     return () => { cancelled = true; };
   }, []);
