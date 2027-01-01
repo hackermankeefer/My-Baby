@@ -1,0 +1,10 @@
+const m1 = import.meta.glob('/images/gallery/roblox/*.{png,jpg,jpeg,gif,webp}', { eager: true, query: '?url' });
+const m2 = import.meta.glob('/Roblox/*.{png,jpg,jpeg,gif,webp}', { eager: true, query: '?url' });
+const m3 = import.meta.glob('/Roblox/mlbb/*.{png,jpg,jpeg,gif,webp}', { eager: true, query: '?url' });
+const m4 = import.meta.glob('/Roblox/others/*.{png,jpg,jpeg,gif,webp}', { eager: true, query: '?url' });
+console.log('oldRoblox:', Object.keys(m1).length);
+console.log('newRoblox:', Object.keys(m2).length);
+console.log('mlbb:', Object.keys(m3).length);
+console.log('others:', Object.keys(m4).length);
+console.log('sample old:', Object.keys(m1).slice(0,3));
+console.log('sample new:', Object.keys(m2).slice(0,3));
