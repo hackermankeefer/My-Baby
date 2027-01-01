@@ -5,7 +5,6 @@ import {
   SkipBack,
   Play,
   Pause,
-  Heart,
   Shuffle,
   Repeat,
   Repeat1,
@@ -89,14 +88,12 @@ const DB_VERSION = 2;
 
 export default function LocalAudioPlayer({ started, onStarted, hidden = false }) {
   const audioRef = useRef(null);
-  const autoAdvanceRef = useRef(false);
 
   const [tracks, setTracks] = useState([]); // { id, title, artist, album, duration, src, cover, builtIn }
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [liked, setLiked] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const [prefs, setPrefs] = useState(readPrefs);
@@ -211,12 +208,11 @@ export default function LocalAudioPlayer({ started, onStarted, hidden = false })
     setDuration(0);
     audio.src = track.src;
     audio.load();
-    // Keep playing after a MANUAL track jump (prev / next / queue click).
-    // An auto-advance (song ended) leaves the element paused so the music
-    // actually stops at the end of the list.
-    const auto = autoAdvanceRef.current;
-    autoAdvanceRef.current = false;
-    if (!auto && isPlaying) audio.play().catch(() => {});
+    // Keep playing whenever we switch to a different track — both manual
+    // skips and auto-advance when a song ends. (The old autoAdvanceRef
+    // flag left the element paused after a song finished, so playback
+    // stopped after the first track.)
+    audio.play().catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [track]);
 
@@ -262,48 +258,56 @@ export default function LocalAudioPlayer({ started, onStarted, hidden = false })
     };
   }, []);
 
-  // ── Advance to the next song (shuffle / repeat aware) ─────────────────
-  const advance = useCallback(
-    (fromEnded) => {
-      const audio = audioRef.current;
-      if (!audio || tracks.length === 0) return;
+  // ── Pick the next index (shuffle / repeat aware) ───────────────────────
+  const nextIndex = useCallback((fromCurrent, wrap) => {
+    const total = tracks.length;
+    if (total === 0) return fromCurrent;
+    if (shuffle && total > 1) {
+      let n;
+      do { n = Math.floor(Math.random() * total); } while (n === fromCurrent);
+      return n;
+    }
+    const next = fromCurrent + 1;
+    if (next >= total) return wrap ? 0 : null; // null = end of list
+    return next;
+  }, [tracks.length, shuffle]);
 
-      // Repeat one
-      if (fromEnded && repeat === 2) {
-        audio.currentTime = 0;
-        audio.play().catch(() => {});
-        return;
-      }
+  const prevIndex = useCallback((fromCurrent) => {
+    const total = tracks.length;
+    if (total === 0) return fromCurrent;
+    if (shuffle && total > 1) {
+      let n;
+      do { n = Math.floor(Math.random() * total); } while (n === fromCurrent);
+      return n;
+    }
+    const prev = fromCurrent - 1;
+    return prev < 0 ? total - 1 : prev;
+  }, [tracks.length, shuffle]);
 
-      // Shuffle picks a different song
-      if (shuffle && tracks.length > 1) {
-        let n;
-        do { n = Math.floor(Math.random() * tracks.length); } while (n === currentIndex);
-        autoAdvanceRef.current = true;
-        setCurrentIndex(n);
-        return;
-      }
+  // ── Auto-advance when a song ends ──────────────────────────────────────
+  // Repeat-one replays the same track. Otherwise move to the next one
+  // (shuffle picks a random different track); repeat-all wraps to the
+  // start, and with repeat off we stop at the end of the list.
+  const handleEnded = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio || tracks.length === 0) return;
 
-      const next = currentIndex + 1;
-      if (next >= tracks.length) {
-        if (repeat === 1) {
-          autoAdvanceRef.current = true;
-          setCurrentIndex(0);
-        } else {
-          audio.pause();
-          audio.currentTime = 0;
-          setCurrentTime(0);
-          setDuration(0);
-        }
-        return;
-      }
-      autoAdvanceRef.current = true;
-      setCurrentIndex(next);
-    },
-    [tracks.length, currentIndex, repeat, shuffle],
-  );
+    if (repeat === 2) {
+      audio.currentTime = 0;
+      audio.play().catch(() => {});
+      return;
+    }
 
-  const handleEnded = useCallback(() => advance(true), [advance]);
+    const next = nextIndex(currentIndex, repeat === 1);
+    if (next === null) {
+      audio.pause();
+      audio.currentTime = 0;
+      setCurrentTime(0);
+      setDuration(0);
+      return;
+    }
+    setCurrentIndex(next);
+  }, [tracks.length, currentIndex, repeat, nextIndex]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -311,6 +315,23 @@ export default function LocalAudioPlayer({ started, onStarted, hidden = false })
     audio.addEventListener('ended', handleEnded);
     return () => audio.removeEventListener('ended', handleEnded);
   }, [handleEnded]);
+
+  // Manual next button: uses the same shuffle/repeat rules as auto-advance.
+  const goNext = () => {
+    const next = nextIndex(currentIndex, repeat !== 0);
+    if (next !== null) setCurrentIndex(next);
+  };
+
+  // Manual previous button.
+  const goPrev = () => {
+    const audio = audioRef.current;
+    // Restart the current song if we're more than 3 seconds in (like Spotify).
+    if (audio && audio.currentTime > 3) {
+      audio.currentTime = 0;
+      return;
+    }
+    setCurrentIndex(prevIndex(currentIndex));
+  };
 
   // ── Derived values ──────────────────────────────────────────────────────
   const progress =
@@ -460,7 +481,7 @@ export default function LocalAudioPlayer({ started, onStarted, hidden = false })
               <button
                 type="button"
                 className="music-btn"
-                onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
+                onClick={goPrev}
                 aria-label="Previous song"
               >
                 <SkipBack size={22} fill="currentColor" />
@@ -476,11 +497,7 @@ export default function LocalAudioPlayer({ started, onStarted, hidden = false })
               <button
                 type="button"
                 className="music-btn"
-                onClick={() => {
-                  const n = currentIndex + 1;
-                  if (n < tracks.length) setCurrentIndex(n);
-                  else if (repeat === 1) setCurrentIndex(0);
-                }}
+                onClick={goNext}
                 aria-label="Next song"
               >
                 <SkipForward size={22} fill="currentColor" />
@@ -489,22 +506,13 @@ export default function LocalAudioPlayer({ started, onStarted, hidden = false })
                 type="button"
                 className={`music-btn ${repeat !== 0 ? 'is-on' : ''}`}
                 onClick={cycleRepeat}
-                aria-label={repeat === 0 ? 'Repeat off' : repeat === 1 ? 'Repeat one' : 'Repeat all'}
+                aria-label={repeat === 0 ? 'Repeat off' : repeat === 1 ? 'Repeat all' : 'Repeat one'}
               >
                 {repeat === 2 ? <Repeat1 size={18} /> : <Repeat size={18} />}
               </button>
             </div>
 
             <div className="music-utility">
-              <button
-                type="button"
-                className={`music-btn music-btn-like ${liked ? 'is-on' : ''}`}
-                onClick={() => setLiked((l) => !l)}
-                aria-pressed={liked}
-                aria-label={liked ? 'Unlike this song' : 'Like this song'}
-              >
-                <Heart size={18} fill={liked ? 'currentColor' : 'none'} />
-              </button>
               <div className="music-volume">
                 <button
                   type="button"
