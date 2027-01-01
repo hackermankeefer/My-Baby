@@ -14,6 +14,7 @@ import {
   Plus,
   X,
   Upload,
+  ImagePlus,
 } from 'lucide-react';
 
 // ── Playlist ───────────────────────────────────────────────────────────────
@@ -53,7 +54,7 @@ function openDb() {
       reject(new Error('no indexedDB'));
       return;
     }
-    const req = indexedDB.open(DB_NAME, 1);
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains(DB_STORE)) {
@@ -125,9 +126,24 @@ function parseName(fileName) {
 const makeId = () =>
   `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
+// Read an image File into a base64 data URL (so it can live in IndexedDB).
+function fileToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+// Bump the DB version so existing libraries get a `cover` field.
+const DB_VERSION = 2;
+
 export default function LocalAudioPlayer({ started, onStarted }) {
   const audioRef = useRef(null);
   const fileInputRef = useRef(null);
+  const coverInputRef = useRef(null);
+  const coverTargetRef = useRef(null); // id of the song a cover is being set for
   const autoAdvanceRef = useRef(false);
   const toastTimer = useRef(null);
 
@@ -180,6 +196,7 @@ export default function LocalAudioPlayer({ started, onStarted }) {
           artist: r.artist,
           album: r.album || '',
           duration: r.duration || '',
+          cover: r.cover || '',
           src: URL.createObjectURL(r.blob),
         }));
         if (restored.length) setTracks(restored);
@@ -396,6 +413,7 @@ export default function LocalAudioPlayer({ started, onStarted }) {
         title,
         artist,
         album: '',
+        cover: '',
         duration: formatSeconds(secs),
         blob: file,
         addedAt: Date.now(),
@@ -406,6 +424,7 @@ export default function LocalAudioPlayer({ started, onStarted }) {
         title,
         artist,
         album: '',
+        cover: '',
         duration: formatSeconds(secs),
         src,
       });
@@ -415,6 +434,26 @@ export default function LocalAudioPlayer({ started, onStarted }) {
       if (cur.length === 0 && added.length) setCurrentIndex(0);
       return next;
     });
+  };
+
+  // Let the user add their own cover art to a song. Stored in IndexedDB
+  // (base64) so it sticks around with the track.
+  const setCover = async (id, file) => {
+    if (!file || !file.type.startsWith('image/')) {
+      showToast('pick an image for the cover');
+      return;
+    }
+    try {
+      const dataUrl = await fileToDataUrl(file);
+      setTracks((cur) => cur.map((t) => (t.id === id ? { ...t, cover: dataUrl } : t)));
+      try {
+        const rows = await dbAll();
+        const row = rows.find((r) => r.id === id);
+        if (row) await dbPut({ ...row, cover: dataUrl });
+      } catch { /* still shown this session even if the save failed */ }
+    } catch {
+      showToast('couldn’t read that image — try a PNG or JPG');
+    }
   };
 
   const removeTrack = (id) => {
@@ -513,11 +552,15 @@ export default function LocalAudioPlayer({ started, onStarted }) {
         <div className="music-player" style={{ ['--accent']: accent }}>
           {/* ── Now-playing stage ─────────────────────────────────────── */}
           <div className="music-stage">
-            <div className="music-art">
-              <div className="music-art-fallback" aria-hidden="true">
-                <Music2 size={56} strokeWidth={1.4} />
-                <span>{track.artist.slice(0, 2)}</span>
-              </div>
+            <div key={`art-${track.id}`} className="music-art music-fade">
+              {track.cover ? (
+                <img className="music-art-img" src={track.cover} alt="" />
+              ) : (
+                <div className="music-art-fallback" aria-hidden="true">
+                  <Music2 size={56} strokeWidth={1.4} />
+                  <span>{track.artist.slice(0, 2)}</span>
+                </div>
+              )}
               {isPlaying && (
                 <div className="music-eq" aria-hidden="true">
                   <i /><i /><i /><i />
@@ -525,7 +568,7 @@ export default function LocalAudioPlayer({ started, onStarted }) {
               )}
             </div>
 
-            <div className="music-info">
+            <div key={`info-${track.id}`} className="music-info music-fade">
               <span className="music-eyebrow">{track.album || 'your library'}</span>
               <h3 className="music-name">{track.title}</h3>
               <p className="music-artist">{track.artist}</p>
@@ -660,7 +703,11 @@ export default function LocalAudioPlayer({ started, onStarted }) {
                     aria-selected={i === currentIndex}
                   >
                     <span className="music-row-thumb" aria-hidden="true">
-                      <Music2 size={16} />
+                      {t.cover ? (
+                        <img src={t.cover} alt="" />
+                      ) : (
+                        <Music2 size={16} />
+                      )}
                     </span>
                     <span className="music-row-info">
                       <strong>{t.title}</strong>
@@ -673,6 +720,17 @@ export default function LocalAudioPlayer({ started, onStarted }) {
                         t.duration || ''
                       )}
                     </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="music-row-cover"
+                    onClick={() => {
+                      coverTargetRef.current = t.id;
+                      coverInputRef.current?.click();
+                    }}
+                    aria-label={`Add cover art for ${t.title}`}
+                  >
+                    <ImagePlus size={14} />
                   </button>
                   <button
                     type="button"
@@ -697,6 +755,19 @@ export default function LocalAudioPlayer({ started, onStarted }) {
         className="music-file"
         onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }}
         aria-label="Choose audio files to add to the playlist"
+      />
+
+      <input
+        ref={coverInputRef}
+        type="file"
+        accept="image/*"
+        className="music-file"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f && coverTargetRef.current) setCover(coverTargetRef.current, f);
+          e.target.value = '';
+        }}
+        aria-label="Choose a cover image"
       />
 
       <audio ref={audioRef} preload="metadata" />

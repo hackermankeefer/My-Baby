@@ -23,8 +23,9 @@ export default function EnterGate({ onEnter }) {
 
   const enter = () => {
     setLeaving(true);
-    // Let the fade-out play, then tell the parent to unmount + start music.
-    timerRef.current = setTimeout(onEnter, 680);
+    // Let the heart-blob snap-open reveal play (~1.2s), then tell the
+    // parent to unmount + start the music.
+    timerRef.current = setTimeout(onEnter, 1250);
   };
 
   return (
@@ -34,11 +35,20 @@ export default function EnterGate({ onEnter }) {
       aria-modal="true"
       aria-label="Enter our world — the music will start"
     >
+      {/* Cartoon "heart-blob snap open": on click this cream heart grows
+          outward from the heart's center until it covers the whole
+          screen, then the page is revealed behind it. */}
+      <svg
+        className="enter-blob"
+        viewBox="0 0 24 24"
+        aria-hidden="true"
+      >
+        <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+      </svg>
+
       <FallingPetals count={30} />
 
       <div className="enter-gate-inner">
-        <p className="enter-gate-kicker">our story starts with a little music ♪</p>
-
         <button
           ref={btnRef}
           type="button"
@@ -57,7 +67,6 @@ export default function EnterGate({ onEnter }) {
         </button>
 
         <p className="enter-gate-title">enter our world</p>
-        <p className="enter-gate-hint">sound on — you won&rsquo;t regret it</p>
       </div>
     </div>
   );

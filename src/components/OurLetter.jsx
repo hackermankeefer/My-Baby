@@ -1,12 +1,12 @@
 // Edit the letter text below — it shows as a single framed "paper" card.
 const LETTER = [
-  'to the person who turned a random Discord server into the best part of my day —',
-  'i never expected to find my favorite person in the most random place online. a random server, a username i somehow still remembered, and suddenly the whole thing made sense again.',
-  'thank you for coming back. thank you for still being you — the funniest, most supportive, best teammate i could ever ask for.',
-  'here’s to the next chapter. i’m already excited.',
+  'I want to write this down, because I’ve never said it clearly before. I didn’t expect to find my favorite person in the most unlikely places, but somehow I did, and everything made more sense from that moment on.',
+  'Thank you for coming back. Thank you for still being exactly who you are: the funniest person I know, the most supportive, and the best teammate I could ask for. I still remember when we used to talk all day and night played til sunrise, and I think about it more than I’d admit.',
+  'Here’s to the next chapter. I’m already excited to see what it holds, and I’m glad I get to take it with you.',
+  'To Eina, forever my favorite person.',
 ];
 
-const SIGNOFF = '— forever my favorite person';
+const SIGNOFF = '— Keefer';
 
 export default function OurLetter() {
   return (

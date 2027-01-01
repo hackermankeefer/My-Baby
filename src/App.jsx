@@ -13,9 +13,16 @@ import FallingPetals from './components/FallingPetals.jsx';
 import SoundControls from './components/SoundControls.jsx';
 import EnterGate from './components/EnterGate.jsx';
 
+// Once you've clicked the heart, remember it for the rest of this browser
+// session so leaving to the gallery and coming back doesn't replay the gate.
+const GATE_KEY = 'entered-world';
+const hasEntered = () => {
+  try { return sessionStorage.getItem(GATE_KEY) === '1'; } catch { return false; }
+};
+
 export default function App() {
   const [activeNode, setActiveNode] = useState(null);
-  const [entered, setEntered] = useState(false);
+  const [entered, setEntered] = useState(hasEntered);
   const closeButton = useRef(null);
   const previousFocus = useRef(null);
 
@@ -40,6 +47,7 @@ export default function App() {
   // The entry-gesture that lets the browser start the local audio player.
   const handleEnter = () => {
     setEntered(true);
+    try { sessionStorage.setItem(GATE_KEY, '1'); } catch { /* storage unavailable */ }
     // Start the local audio player (exposed by LocalAudioPlayer via window.__localAudio)
     // The LocalAudioPlayer's useEffect will catch the `started` prop and call play().
   };

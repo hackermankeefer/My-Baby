@@ -648,13 +648,6 @@ section {
     600 2rem "Dancing Script",
     cursive;
 }
-.site-footer {
-  padding: 22px;
-  text-align: center;
-  color: #dbc2cb;
-  background: #55283e;
-  font-size: 0.77rem;
-}
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -1384,20 +1377,156 @@ section {
   font-weight: 700;
 }
 .folder-view {
+  position: relative;
   width: min(1020px, 100%);
   margin: auto;
+}
+.folder-view-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 0 0 22px;
 }
 .back-to-folders {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin: 0 0 22px;
+  margin: 0;
   padding: 9px 14px;
   border: 1px solid #dfc8c6;
   border-radius: 999px;
   background: white;
   color: #713b55;
   font-weight: 600;
+  cursor: pointer;
+}
+.back-to-folders:hover {
+  background: #fff3e6;
+}
+.back-to-folders:focus-visible,
+.gallery-add:focus-visible,
+.gallery-photo-add:focus-visible,
+.gallery-photo-delete:focus-visible {
+  outline: 3px solid var(--berry);
+  outline-offset: 3px;
+}
+
+/* Add-photos button (matches the player's "Add songs" pill) */
+.gallery-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--plum);
+  color: #fff9f5;
+  font: 600 0.86rem "Quicksand", sans-serif;
+  cursor: pointer;
+  box-shadow: 0 8px 20px #713b5530;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+.gallery-add:hover {
+  transform: translateY(-2px);
+  background: #55283e;
+}
+.gallery-add:active {
+  transform: scale(0.97);
+}
+.gallery-add-center {
+  margin-top: 16px;
+}
+
+/* Tile that sits at the end of a non-empty folder to add more */
+.gallery-photo-add {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 8px;
+  min-height: 220px;
+  border: 1.5px dashed #dfc8c6;
+  border-radius: 14px;
+  background: #fffaf7;
+  color: var(--plum);
+  font: 600 0.86rem "Quicksand", sans-serif;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.gallery-photo-add:hover {
+  background: #fff3e6;
+  border-color: var(--berry);
+}
+
+/* Uploaded photo card: remove button on hover */
+.gallery-photo-upload {
+  position: relative;
+}
+.gallery-photo-delete {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: #39252fb8;
+  color: #fff9f5;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.15s ease, background 0.15s ease;
+}
+.gallery-photo-upload:hover .gallery-photo-delete,
+.gallery-photo-upload:focus-within .gallery-photo-delete {
+  opacity: 1;
+}
+.gallery-photo-delete:hover {
+  background: var(--berry);
+}
+
+/* Drag & drop overlay */
+.folder-view.is-dragging {
+  min-height: 340px;
+}
+.gallery-drop {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 10px;
+  border: 2px dashed var(--berry);
+  border-radius: 18px;
+  background: #fff9f5e6;
+  color: var(--plum);
+  font: 600 1.05rem "Quicksand", sans-serif;
+  pointer-events: none;
+}
+.gallery-file {
+  display: none;
+}
+.gallery-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  z-index: 1300;
+  width: max-content;
+  max-width: min(520px, calc(100vw - 32px));
+  margin: 0;
+  padding: 11px 20px;
+  border: 1px solid #e6c6b2;
+  border-radius: 18px;
+  background: #fff3e6;
+  color: var(--plum);
+  font-size: 0.85rem;
+  line-height: 1.35;
+  text-align: center;
+  box-shadow: 0 12px 30px #5c344030;
 }
 .empty-folder {
   padding: 55px 24px;
@@ -2680,7 +2809,7 @@ body {
     radial-gradient(circle at 50% 44%, #4a283b 0%, #2b1723 16%, #140c13 36%, #070508 56%, #000 78%),
     #000;
   overflow: hidden;
-  transition: opacity 0.7s ease, visibility 0.7s ease;
+  transition: opacity 1.2s ease, visibility 1.2s ease;
 }
 /* Petals fall *over* the gate (the gate renders its own petal layer).
    A radial mask fades the petals out toward the black edges, so they
@@ -2692,6 +2821,28 @@ body {
 }
 .enter-gate .petal {
   color: #f4c0cf; /* brighter sakura on the dark gate */
+}
+
+/* Cartoon "heart-blob snap open": a cream heart centered on the gate's
+   heart. On .enter-gate-leaving it scales from a dot to far beyond the
+   screen, so it fills the viewport and the page is revealed behind it. */
+.enter-blob {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  width: 240px;
+  height: 240px;
+  z-index: 1;
+  fill: #fff9f5;
+  transform: translate(-50%, -50%) scale(0.001);
+  pointer-events: none;
+}
+.enter-gate-leaving .enter-blob {
+  animation: enter-blob-open 1.2s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+@keyframes enter-blob-open {
+  from { transform: translate(-50%, -50%) scale(0.001); }
+  to   { transform: translate(-50%, -50%) scale(40); }
 }
 
 /* A soft, brighter pool of light behind the heart (the "area around the
@@ -2830,6 +2981,16 @@ body {
   }
   .enter-gate-kicker {
     font-size: 0.72rem;
+  }
+}
+
+/* Reduced motion: skip the blob snap-open, keep it a quick fade. */
+@media (prefers-reduced-motion: reduce) {
+  .enter-blob {
+    display: none;
+  }
+  .enter-gate {
+    transition-duration: 0.01ms;
   }
 }
 
@@ -3001,6 +3162,16 @@ body {
     #fffdfb 58%
   );
   border-right: 1px solid #ecdcd6;
+}
+
+/* Soft fade when switching songs: the cover art, title and artist fade
+   back in on each track change (keyed in JSX so the animation re-plays). */
+.music-fade {
+  animation: music-fade-in 0.35s ease-out;
+}
+@keyframes music-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
 }
 
 .music-art {
@@ -3380,10 +3551,10 @@ body {
 .music-row-btn {
   width: 100%;
   display: grid;
-  grid-template-columns: 40px 1fr auto;
+  grid-template-columns: 40px 1fr;
   align-items: center;
   gap: 12px;
-  padding: 7px 10px;
+  padding: 7px 58px 7px 10px;
   border: 0;
   border-radius: 10px;
   background: transparent;
@@ -3444,10 +3615,55 @@ body {
   text-overflow: ellipsis;
 }
 .music-row-end {
-  color: var(--muted);
+  position: absolute;
+  top: 50%;
+  right: 106px;
+  transform: translateY(-50%);
   font-size: 0.72rem;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  color: var(--muted);
+}
+
+/* Two small hover actions on the right: cover + remove */
+.music-row-cover,
+.music-row-remove {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+.music-row-cover {
+  right: 72px;
+}
+.music-row-remove {
+  right: 44px;
+}
+.music-row:hover .music-row-cover,
+.music-row:focus-within .music-row-cover,
+.music-row:hover .music-row-remove,
+.music-row:focus-within .music-row-remove {
+  opacity: 1;
+}
+.music-row-cover:hover,
+.music-row-remove:hover {
+  background: var(--rose);
+  color: var(--berry);
+}
+.music-row-cover:focus-visible,
+.music-row-remove:focus-visible {
+  outline: 2px solid var(--berry);
+  outline-offset: 2px;
+  opacity: 1;
 }
 
 /* Animated equalizer bars on the playing row */
@@ -3471,36 +3687,6 @@ body {
   50%      { transform: scaleY(1); }
 }
 
-.music-row-remove {
-  position: absolute;
-  top: 50%;
-  right: 44px;
-  transform: translateY(-50%);
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--muted);
-  opacity: 0;
-  cursor: pointer;
-  transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease;
-}
-.music-row:hover .music-row-remove,
-.music-row:focus-within .music-row-remove {
-  opacity: 1;
-}
-.music-row-remove:hover {
-  background: var(--rose);
-  color: var(--berry);
-}
-.music-row-remove:focus-visible {
-  outline: 2px solid var(--berry);
-  outline-offset: 2px;
-  opacity: 1;
-}
 .music-file {
   display: none;
 }
@@ -3583,11 +3769,15 @@ body {
   .music-thumb,
   .music-row-btn,
   .music-add,
+  .music-row-cover,
   .music-row-remove {
     transition: none;
   }
   .music-bars i,
   .music-toast {
+    animation: none;
+  }
+  .music-fade {
     animation: none;
   }
 }
