@@ -3757,34 +3757,6 @@ body {
   visibility: hidden;
   pointer-events: none;
 }
-.music-chip {
-  position: fixed;
-  left: 24px;
-  bottom: 24px;
-  z-index: 1200;
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  max-width: min(300px, calc(100vw - 48px));
-  padding: 10px 14px;
-  border: 1px solid #e6c6b2;
-  border-radius: 999px;
-  background: #fffdfb;
-  color: var(--plum);
-  font: 600 0.82rem "Quicksand", sans-serif;
-  box-shadow: 0 12px 30px #5c344026;
-  cursor: pointer;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.music-chip-note {
-  display: inline-flex;
-  color: var(--berry);
-}
-.music-chip:hover {
-  background: #fff3e6;
-}
 
 /* ── Responsive ──────────────────────────────────────────── */
 @media (max-width: 920px) {

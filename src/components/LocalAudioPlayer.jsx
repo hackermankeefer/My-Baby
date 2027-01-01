@@ -390,7 +390,7 @@ export default function LocalAudioPlayer({ started, onStarted, hidden = false })
     >
       <div className="music-head">
         <h2 className="music-heading">our little playlist</h2>
-        <p className="music-sub">songs we keep on repeat.</p>
+        <p className="music-sub">a playlist we made together</p>
       </div>
 
       {!loading && tracks.length === 0 && (
@@ -578,20 +578,6 @@ export default function LocalAudioPlayer({ started, onStarted, hidden = false })
       <audio ref={audioRef} preload="metadata" />
     </section>
 
-    {/* Shown while the player is hidden (on the gallery view) so you can see
-        and pause what's still playing. */}
-    {hidden && isPlaying && (
-      <button
-        type="button"
-        className="music-chip"
-        onClick={() => window.__sharedAudio?.pause?.()}
-        aria-label="Music is playing — click to pause"
-      >
-        <span className="music-chip-note" aria-hidden="true"><Music2 size={14} /></span>
-        {track?.title}
-        <Pause size={13} fill="currentColor" />
-      </button>
-    )}
     </>
   );
 }
